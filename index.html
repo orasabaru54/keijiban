@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>掲示板</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --green-dark:#1c3220;
+  --green-mid:#2d5a35;
+  --green-bright:#4a8c57;
+  --green-light:#e8f2e9;
+  --gold:#c8a44a;
+  --cream:#f7f4ef;
+  --white:#ffffff;
+  --ink:#1a1a1a;
+  --ink-mid:#4a4a4a;
+  --ink-light:#8a8a8a;
+  --border:#e0dbd2;
+}
+html{font-size:16px}
+body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--ink);min-height:100vh}
+
+/* ── ヘッダー ── */
+.site-header{
+  background:var(--green-dark);padding:0 2rem;
+  display:flex;align-items:center;justify-content:space-between;
+  height:60px;box-shadow:0 2px 8px rgba(0,0,0,.3);position:sticky;top:0;z-index:100;
+}
+.site-header .logo{
+  font-family:'Cormorant Garamond',serif;font-size:1.4rem;
+  font-weight:600;color:var(--gold);letter-spacing:.05em;
+}
+.header-user{display:flex;align-items:center;gap:.75rem}
+.user-email{font-size:.8rem;color:rgba(255,255,255,.7)}
+.btn-logout{
+  background:transparent;border:1px solid rgba(200,164,74,.5);
+  color:var(--gold);border-radius:6px;padding:.35rem .9rem;
+  font-size:.8rem;cursor:pointer;transition:background .2s;
+}
+.btn-logout:hover{background:rgba(200,164,74,.15)}
+
+/* ── ヒーロー ── */
+.page-hero{
+  background:linear-gradient(135deg,var(--green-dark) 0%,var(--green-mid) 100%);
+  padding:2.5rem 2rem;text-align:center;
+}
+.page-hero h1{
+  font-family:'Cormorant Garamond',serif;font-size:2.2rem;font-weight:600;
+  color:var(--gold);letter-spacing:.08em;margin-bottom:.4rem;
+}
+.page-hero p{color:rgba(255,255,255,.65);font-size:.875rem;font-weight:300}
+
+/* ── コンテナ ── */
+.container{max-width:800px;margin:2.5rem auto;padding:0 1.5rem}
+
+/* ── カード共通 ── */
+.card{
+  background:var(--white);border-radius:12px;padding:2rem;
+  box-shadow:0 2px 16px rgba(0,0,0,.07);border:1px solid var(--border);
+}
+.card h2{
+  font-family:'Cormorant Garamond',serif;font-size:1.25rem;font-weight:600;
+  color:var(--green-dark);margin-bottom:1.5rem;
+  padding-bottom:.75rem;border-bottom:2px solid var(--green-light);
+}
+
+/* ── Auth カード ── */
+.auth-card{max-width:420px;margin:3rem auto}
+.auth-tabs{display:flex;gap:0;margin-bottom:1.75rem;border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+.auth-tab{
+  flex:1;padding:.6rem;font-size:.875rem;font-weight:500;
+  background:var(--cream);color:var(--ink-light);border:none;cursor:pointer;
+  transition:background .2s,color .2s;
+}
+.auth-tab.active{background:var(--green-dark);color:var(--gold)}
+
+/* ── フォーム共通 ── */
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media(max-width:560px){.form-row{grid-template-columns:1fr}}
+.field{display:flex;flex-direction:column;gap:.4rem;margin-bottom:1rem}
+.field label{font-size:.8rem;font-weight:500;color:var(--ink-mid);letter-spacing:.03em;text-transform:uppercase}
+.field input,.field textarea{
+  border:1px solid var(--border);border-radius:8px;
+  padding:.65rem .9rem;font-size:.95rem;font-family:inherit;
+  color:var(--ink);background:var(--cream);outline:none;
+  transition:border-color .2s,box-shadow .2s;
+}
+.field input:focus,.field textarea:focus{
+  border-color:var(--green-bright);box-shadow:0 0 0 3px rgba(74,140,87,.12);background:var(--white);
+}
+.field textarea{resize:vertical;min-height:120px}
+
+.btn-primary{
+  width:100%;display:flex;align-items:center;justify-content:center;gap:.5rem;
+  background:var(--green-dark);color:var(--gold);border:none;
+  border-radius:8px;padding:.75rem 2rem;font-size:.9rem;font-weight:500;
+  cursor:pointer;letter-spacing:.04em;transition:background .2s,transform .1s;margin-top:.5rem;
+}
+.btn-primary:hover{background:var(--green-mid);transform:translateY(-1px)}
+.btn-primary:active{transform:translateY(0)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none}
+
+.btn-submit{
+  display:inline-flex;align-items:center;gap:.5rem;
+  background:var(--green-dark);color:var(--gold);border:none;
+  border-radius:8px;padding:.75rem 2rem;font-size:.9rem;font-weight:500;
+  cursor:pointer;letter-spacing:.04em;transition:background .2s,transform .1s;
+}
+.btn-submit:hover{background:var(--green-mid);transform:translateY(-1px)}
+.btn-submit:active{transform:translateY(0)}
+.btn-submit:disabled{opacity:.5;cursor:not-allowed;transform:none}
+
+/* ── アラート ── */
+.alert{border-radius:8px;padding:.75rem 1rem;font-size:.875rem;margin-bottom:1rem;display:none}
+.alert.show{display:block}
+.alert-success{background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7}
+.alert-error{background:#ffebee;color:#c62828;border:1px solid #ef9a9a}
+.alert-info{background:#e3f2fd;color:#1565c0;border:1px solid #90caf9}
+
+/* ── 掲示板 ── */
+.post-form-card{margin-bottom:2.5rem}
+.posts-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem}
+.posts-header h2{font-family:'Cormorant Garamond',serif;font-size:1.25rem;font-weight:600;color:var(--green-dark)}
+.posts-count{font-size:.8rem;color:var(--ink-light);background:var(--green-light);padding:.2rem .7rem;border-radius:20px}
+
+.post-card{
+  background:var(--white);border-radius:12px;padding:1.5rem;margin-bottom:1rem;
+  box-shadow:0 2px 10px rgba(0,0,0,.05);border:1px solid var(--border);
+  transition:box-shadow .2s,transform .2s;
+}
+.post-card:hover{box-shadow:0 4px 20px rgba(0,0,0,.1);transform:translateY(-2px)}
+.post-meta{display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem}
+.post-author-badge{
+  width:32px;height:32px;border-radius:50%;
+  background:var(--green-dark);color:var(--gold);
+  display:flex;align-items:center;justify-content:center;
+  font-size:.85rem;font-weight:600;flex-shrink:0;
+}
+.post-author{font-weight:600;font-size:.9rem;color:var(--green-dark)}
+.post-room{font-size:.75rem;color:var(--white);background:var(--green-bright);padding:.15rem .55rem;border-radius:20px}
+.post-date{font-size:.78rem;color:var(--ink-light);margin-left:auto}
+.post-body{font-size:.9rem;color:var(--ink-mid);line-height:1.7;white-space:pre-wrap;word-break:break-word}
+
+.empty-state{text-align:center;padding:4rem 2rem;color:var(--ink-light)}
+.empty-state svg{margin-bottom:1rem;opacity:.4}
+.empty-state p{font-size:.9rem}
+
+.loading{text-align:center;padding:3rem;color:var(--ink-light);font-size:.9rem}
+.spinner{width:32px;height:32px;border:3px solid var(--green-light);border-top-color:var(--green-bright);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 1rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── 表示切替 ── */
+#viewAuth{display:block}
+#viewBoard{display:none}
+</style>
+</head>
+<body>
+
+<!-- ヘッダー -->
+<header class="site-header">
+  <span class="logo">掲示板</span>
+  <div class="header-user" id="headerUser" style="display:none">
+    <span class="user-email" id="userEmail"></span>
+    <button class="btn-logout" id="btnLogout">ログアウト</button>
+  </div>
+</header>
+
+<!-- ヒーロー -->
+<div class="page-hero">
+  <h1>掲示板</h1>
+  <p>メンバーへのご連絡・情報共有にご利用ください</p>
+</div>
+
+<!-- ─── ログイン／新規登録ビュー ─── -->
+<div id="viewAuth">
+  <div class="container">
+    <div class="card auth-card">
+      <h2>アカウント</h2>
+
+      <!-- タブ -->
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tabLogin" onclick="switchTab('login')">ログイン</button>
+        <button class="auth-tab" id="tabSignup" onclick="switchTab('signup')">新規登録</button>
+      </div>
+
+      <div id="authAlert" class="alert"></div>
+
+      <!-- ログインフォーム -->
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginEmail">メールアドレス</label>
+          <input type="email" id="loginEmail" placeholder="example@email.com" required>
+        </div>
+        <div class="field">
+          <label for="loginPassword">パスワード</label>
+          <input type="password" id="loginPassword" placeholder="パスワード" required>
+        </div>
+        <button type="submit" class="btn-primary" id="btnLogin">ログイン</button>
+      </form>
+
+      <!-- 新規登録フォーム -->
+      <form id="signupForm" style="display:none">
+        <div class="field">
+          <label for="signupEmail">メールアドレス</label>
+          <input type="email" id="signupEmail" placeholder="example@email.com" required>
+        </div>
+        <div class="field">
+          <label for="signupPassword">パスワード</label>
+          <input type="password" id="signupPassword" placeholder="6文字以上" required minlength="6">
+        </div>
+        <button type="submit" class="btn-primary" id="btnSignup">新規登録</button>
+      </form>
+
+    </div>
+  </div>
+</div>
+
+<!-- ─── 掲示板ビュー（ログイン後） ─── -->
+<div id="viewBoard">
+  <div class="container">
+
+    <!-- 投稿フォーム -->
+    <div class="card post-form-card">
+      <h2>新規投稿</h2>
+      <div id="alertSuccess" class="alert alert-success">投稿が完了しました。</div>
+      <div id="alertError" class="alert alert-error"></div>
+      <form id="postForm">
+        <div class="form-row">
+          <div class="field">
+            <label for="name">投稿者名</label>
+            <input type="text" id="name" placeholder="お名前" required maxlength="50">
+          </div>
+          <div class="field">
+            <label for="room">ルーム</label>
+            <input type="text" id="room" placeholder="例: general, demo" required maxlength="50">
+          </div>
+        </div>
+        <div class="field">
+          <label for="body">本文</label>
+          <textarea id="body" placeholder="内容を入力してください..." required maxlength="2000"></textarea>
+        </div>
+        <button type="submit" class="btn-submit" id="submitBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          投稿する
+        </button>
+      </form>
+    </div>
+
+    <!-- 投稿一覧 -->
+    <div class="posts-header">
+      <h2>投稿一覧</h2>
+      <span class="posts-count" id="postsCount">読み込み中...</span>
+    </div>
+    <div id="postsList">
+      <div class="loading"><div class="spinner"></div><p>読み込み中...</p></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── ここを書き換えてください ──────────────────────────────
+const SUPABASE_URL = 'https://knjippjpkilwontzirsr.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_1v7CeIzmvkE272x_y3gCUQ_x3qtgwXR';
+// ─────────────────────────────────────────────────────────
+
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ── DOM refs ──
+const viewAuth   = document.getElementById('viewAuth');
+const viewBoard  = document.getElementById('viewBoard');
+const headerUser = document.getElementById('headerUser');
+const userEmail  = document.getElementById('userEmail');
+const btnLogout  = document.getElementById('btnLogout');
+const authAlert  = document.getElementById('authAlert');
+const postForm   = document.getElementById('postForm');
+const submitBtn  = document.getElementById('submitBtn');
+const postsList  = document.getElementById('postsList');
+const postsCount = document.getElementById('postsCount');
+const alertSuccess = document.getElementById('alertSuccess');
+const alertError   = document.getElementById('alertError');
+
+// ── タブ切替 ──
+function switchTab(tab) {
+  const isLogin = tab === 'login';
+  document.getElementById('tabLogin').classList.toggle('active', isLogin);
+  document.getElementById('tabSignup').classList.toggle('active', !isLogin);
+  document.getElementById('loginForm').style.display  = isLogin ? '' : 'none';
+  document.getElementById('signupForm').style.display = isLogin ? 'none' : '';
+  hideAuthAlert();
+}
+
+// ── アラート ──
+function showAuthAlert(msg, type = 'error') {
+  authAlert.textContent = msg;
+  authAlert.className = `alert alert-${type} show`;
+}
+function hideAuthAlert() { authAlert.className = 'alert'; }
+
+function showAlert(el, msg, duration = 3500) {
+  el.textContent = msg || el.dataset.default || '';
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), duration);
+}
+
+// ── 画面切替 ──
+function showBoard(user) {
+  viewAuth.style.display  = 'none';
+  viewBoard.style.display = 'block';
+  headerUser.style.display = 'flex';
+  userEmail.textContent = user.email;
+  loadPosts();
+}
+function showAuth() {
+  viewAuth.style.display  = 'block';
+  viewBoard.style.display = 'none';
+  headerUser.style.display = 'none';
+}
+
+// ── 認証イベント監視 ──
+db.auth.onAuthStateChange((_event, session) => {
+  if (session?.user) showBoard(session.user);
+  else showAuth();
+});
+
+// ── ログイン ──
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('btnLogin');
+  btn.disabled = true; btn.textContent = '確認中...';
+  hideAuthAlert();
+
+  const email    = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+
+  const { error } = await db.auth.signInWithPassword({ email, password });
+
+  btn.disabled = false; btn.textContent = 'ログイン';
+  if (error) showAuthAlert(error.message);
+});
+
+// ── 新規登録 ──
+document.getElementById('signupForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('btnSignup');
+  btn.disabled = true; btn.textContent = '登録中...';
+  hideAuthAlert();
+
+  const email    = document.getElementById('signupEmail').value.trim();
+  const password = document.getElementById('signupPassword').value;
+
+  const { error } = await db.auth.signUp({ email, password });
+
+  btn.disabled = false; btn.textContent = '新規登録';
+  if (error) {
+    showAuthAlert(error.message);
+  } else {
+    showAuthAlert('確認メールを送信しました。メールのリンクをクリックしてください。', 'info');
+  }
+});
+
+// ── ログアウト ──
+btnLogout.addEventListener('click', async () => {
+  await db.auth.signOut();
+});
+
+// ── 投稿一覧 ──
+function escHtml(str) {
+  if (!str) return '';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function formatDate(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString('ja-JP', { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+}
+
+function renderPosts(posts) {
+  postsCount.textContent = `${posts.length} 件`;
+  if (!posts.length) {
+    postsList.innerHTML = `
+      <div class="empty-state">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <p>まだ投稿がありません。<br>最初の投稿をしてみましょう。</p>
+      </div>`;
+    return;
+  }
+  postsList.innerHTML = posts.map(p => `
+    <div class="post-card">
+      <div class="post-meta">
+        <div class="post-author-badge">${escHtml((p.name||'?').charAt(0))}</div>
+        <span class="post-author">${escHtml(p.name)}</span>
+        <span class="post-room">${escHtml(p.room)}</span>
+        ${p.created_at ? `<span class="post-date">${formatDate(p.created_at)}</span>` : ''}
+      </div>
+      <div class="post-body">${escHtml(p.body)}</div>
+    </div>
+  `).join('');
+}
+
+async function loadPosts() {
+  const { data, error } = await db.from('messages').select('*').order('id', { ascending: false });
+  if (error) {
+    postsList.innerHTML = `<div class="empty-state"><p style="color:#c62828">読み込みに失敗しました。<br>${escHtml(error.message)}</p></div>`;
+    postsCount.textContent = 'エラー';
+    return;
+  }
+  renderPosts(data || []);
+}
+
+// ── 投稿送信 ──
+postForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = '送信中...';
+
+  const name = document.getElementById('name').value.trim();
+  const room = document.getElementById('room').value.trim();
+  const body = document.getElementById('body').value.trim();
+
+  const { error } = await db.from('messages').insert([{ name, room, body }]);
+
+  submitBtn.disabled = false;
+  submitBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> 投稿する`;
+
+  if (error) {
+    showAlert(alertError, `エラー: ${error.message}`);
+    return;
+  }
+  postForm.reset();
+  showAlert(alertSuccess, '投稿が完了しました。');
+  await loadPosts();
+});
+</script>
+</body>
+</html>
